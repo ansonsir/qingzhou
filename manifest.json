@@ -1,0 +1,48 @@
+{
+  "name": "轻舟导航",
+  "description": "两岸猿声啼不住，轻舟已过万重山。纯本地私有起始页导航。",
+  "version": "1.0.0",
+  "manifest_version": 3,
+  "icons": {
+    "16": "icon/16.png",
+    "32": "icon/32.png",
+    "48": "icon/48.png",
+    "64": "icon/64.png",
+    "128": "icon/128.png",
+    "192": "icon/192.png"
+  },
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "permissions": [
+    "storage",
+    "bookmarks",
+    "favicon",
+    "search",
+    "tabs",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://cn.bing.com/*",
+    "http://wallpaper.apc.360.cn/*",
+    "https://*.qhimg.com/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "dist/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icon/16.png",
+      "32": "icon/32.png",
+      "48": "icon/48.png"
+    },
+    "default_title": "轻舟导航"
+  }
+}
