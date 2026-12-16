@@ -18,15 +18,18 @@
     "storage",
     "bookmarks",
     "favicon",
-    "search",
     "tabs",
     "clipboardWrite"
   ],
   "host_permissions": [
     "https://cn.bing.com/*",
+    "https://wallpaper.apc.360.cn/*",
     "http://wallpaper.apc.360.cn/*",
     "https://*.qhimg.com/*"
   ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';"
+  },
   "web_accessible_resources": [
     {
       "resources": [
