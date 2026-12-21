@@ -23,3 +23,12 @@ Desktop.ini
 *.njsproj
 *.sln
 *.sw?
+
+# 发布产物与签名私钥（体积大且私钥决定扩展 ID，绝不可入库）
+*.crx
+*.zip
+*.pem
+release/
+
+# 打包临时目录
+.qz-stage/

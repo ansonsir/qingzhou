@@ -80,7 +80,7 @@ leyou/
 ### 方式一：拖拽安装 `.crx` 包（最便捷）
 1. 在 Chrome / Edge / 360极速 等 Chromium 内核浏览器中，打开扩展管理页：`chrome://extensions/`；
 2. 开启右上角的 **「开发者模式」** 开关；
-3. 将打包生成的 `轻舟导航-v1.0.0.crx` 文件**直接拖拽**到页面中；
+3. 将打包生成的 `release/轻舟导航-v1.0.0.crx` 文件**直接拖拽**到页面中；
 4. 在弹出的确认窗口中点击 **「添加扩展程序」**；
 5. 按 `Ctrl + T` 打开新标签页，即可立刻体验轻舟导航！
 
@@ -94,13 +94,43 @@ leyou/
 
 ## 🛠️ 打包构建指南
 
-```bash
-# 1. 签名打包标准 CRX3 二进制安装包
-chromium --no-sandbox --pack-extension=./ --pack-extension-key=../qingzhou.pem
+**推荐：一条命令完成暂存、签名、打包与校验**
 
-# 2. 压缩生成 ZIP 源码扩展包
-zip -r 轻舟导航-v1.0.0.zip manifest.json dist icon src README.md
+```bash
+bash scripts/pack.sh                 # 版本号取自 manifest.json，产物输出到 ./release/
+bash scripts/pack.sh --version 1.0.1 # 指定版本号
 ```
+
+产物：`release/轻舟导航-v<版本>.crx` 与 `release/轻舟导航-v<版本>.zip`。
+`release/`、`*.crx`、`*.zip`、`*.pem` 均已写入 `.gitignore`——发布包不再入库（仓库体积曾因此膨胀到 158 MB）。
+
+**为什么不能直接对仓库目录打包**
+
+```bash
+# ❌ 旧文档里的写法，实测会被 Chromium 直接拒绝：
+#    This extension includes the key file.
+chromium --no-sandbox --pack-extension=./ --pack-extension-key=../qingzhou.pem
+```
+
+签名私钥 `轻舟导航-私钥.pem` 就放在仓库根目录，Chromium 不允许打包“目录内含私钥”的扩展。
+`scripts/pack.sh` 的做法是：先把扩展内容（排除 `.git`、`*.pem`、`*.crx`、`*.zip`、`release/`、`scripts/`）
+复制到临时目录，再在私钥位于目录外的前提下签名打包，并额外校验 ZIP 内确无私钥泄漏。
+
+**手工等价步骤**
+
+```bash
+ROOT=$PWD; mkdir -p release
+STAGE=$(mktemp -d)
+tar -C . --exclude='./.git' --exclude='*.pem' --exclude='*.crx' --exclude='*.zip' \
+         --exclude='./release' --exclude='./scripts' -cf - . | tar -C "$STAGE" -xf -
+chromium --no-sandbox --pack-extension="$STAGE" --pack-extension-key="$ROOT/轻舟导航-私钥.pem"
+mv "$STAGE.crx" "$ROOT/release/轻舟导航-v1.0.0.crx"
+(cd "$STAGE" && zip -qr "$ROOT/release/轻舟导航-v1.0.0.zip" . -x '*.pem')
+```
+
+> ⚠️ 私钥即扩展身份：`轻舟导航-私钥.pem` 派生出扩展 ID，丢失后无法再发布“同一个扩展”的更新包。
+> 请把它移出工作区单独备份（密码管理器 / 加密盘），仅打包时通过 `--key` 临时指定。
+
 
 ---
 

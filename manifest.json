@@ -28,18 +28,9 @@
     "https://*.qhimg.com/*"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self';"
+    "extension_pages": "script-src 'self'; worker-src 'self'; object-src 'self';"
   },
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "dist/*"
-      ],
-      "matches": [
-        "<all_urls>"
-      ]
-    }
-  ],
+  "web_accessible_resources": [],
   "action": {
     "default_icon": {
       "16": "icon/16.png",
