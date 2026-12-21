@@ -57,7 +57,6 @@ qingzhou/
 ├── dist/                      # 页面构建产物与原生内嵌工具资产
 │   ├── assets/                # JS / CSS / 矢量图标 / Ctools 工具库
 │   ├── ctool.html             # Ctool 开发者工具箱独立窗口页面
-│   ├── ctool.addition.json    # Ctool 关键字与多语言扩展定义（当前构建未被引用，保留供手工接入）
 │   └── index.html             # 起始页主入口 HTML
 ├── icon/                      # 轻舟导航原创古典高精度图标集合
 │   ├── 16.png                 # 16x16 浏览器标签页 Favicon
@@ -157,7 +156,7 @@ node scripts/smoke.mjs --only 图标,待办 --keep            # 只跑部分用�
 
 **静态检查（17 项）**：各 bundle 与 `src/` 的 JS 语法；`manifest.json` 结构（MV3、WAR 必须为空、CSP 含 `worker-src 'self'` 且无 `blob:`/`unsafe-eval`、已声明 `minimum_chrome_version`、权限未夹带 `unlimitedStorage`/`notifications`）；**全部 `/dist/assets/*` 引用必须命中真实文件**（这一条能提前拦住整类“缺图 → 塌成地球”的缺陷）；站点库条目数与 url/id 唯一且未被重编号；SVG 可解析；打包目录内无私钥。
 
-**运行时冒烟（10 项）**：脚本自行启动 headless Chromium、以临时 profile 加载本扩展、**从 DevTools 目标列表动态发现扩展 ID**（不写死，换目录也不会失效），然后依次断言：
+**运行时冒烟（11 项）**：脚本自行启动 headless Chromium、以临时 profile 加载本扩展、**从 DevTools 目标列表动态发现扩展 ID**（不写死，换目录也不会失效），然后依次断言：
 
 | 用例 | 断言内容 |
 |---|---|
@@ -170,6 +169,7 @@ node scripts/smoke.mjs --only 图标,待办 --keep            # 只跑部分用�
 | 壁纸 draft 持久化 | 注入 3 张真实图片 → 刷新 → 3 张全部回来；`config` 与 `chrome.storage` 镜像零 `data:image` 泄漏 |
 | 游戏中心离线提示 | 不再渲染指向不存在路径的空白 iframe，改为明确提示 |
 | 备份往返 | 导出 → 抹掉关键键 → 导入 → 便签 / 搜索历史 / `localState` 全部还原，且恢复前快照已写入 |
+| 便签与倒数渲染 | 连续输入便签：光标逐位递增不被回填、300 ms 防抖后落盘；时光进度「倒数」页签反复切换 6 轮，`span[title]` 正常渲染——**专门守卫曾因缺 `dynamicProps` 导致的 Vue patch 崩溃** |
 | 无本地错误 | 全程无未捕获异常、无本地资源 4xx/失败 |
 
 退出码：全通过 `0`，任一失败 `1`，环境或启动问题 `2`，可直接接入 CI。

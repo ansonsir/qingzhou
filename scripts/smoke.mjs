@@ -9,7 +9,8 @@
  *
  * 覆盖：首屏挂载 / 图标零缺失 / 待办字段规范化 / 记事本无 [object Object] /
  *       全量备份导出→抹键→导入往返 / Alt+W 免刷新换壁纸 / 壁纸上传 draft 持久化 /
- *       游戏中心离线提示 / 本地资源零失败 / 未捕获异常为零
+ *       游戏中心离线提示 / 便签+倒数重渲染（守 dynamicProps 缺失导致的 Vue 崩溃）/
+ *       本地资源零失败 / 未捕获异常为零
  * 退出码：0 全通过；1 有失败；2 环境或启动问题
  */
 import { mkdtempSync, rmSync, writeFileSync, createWriteStream } from 'node:fs';
@@ -143,12 +144,14 @@ await run('桌面种子写入', async () => {
     const apps = ['todo','noteApp','poetry','food','muyu','weather','topSearch','ai','imageConversion','amountConversion','jsonFormat','announcement','gameCenter','pomodoro','lifeProgress','ctool','countdown','commemorate','quickMemo','dailyQuote','calendar','birthday','wallpaper','addIcon'];
     const tabs = [['批量编辑','tab://editAll','/static/editAll.png'],['添加标签','tab://addicon','/static/addIco.png'],['壁纸','tab://background','/static/backgroundIco.png'],['书签管理','tab://bookmark','/static/bookmark.svg'],['打赏','tab://tip','/static/tip.svg'],['设置','tab://setting','/static/setting.png']];
     let i = 0;
-    apps.forEach(a => { if (!link.some(x => x && x.name_en === a)) link.push({ id: 'sm_' + a, sort: 100 + (i++), name: a, name_en: a, size: a === 'todo' ? '2x4' : '1x1', src: '/static/app/' + a + '/ico.png', url: '', type: 'component', component: 'plugins', app: 1, pageGroup: grp, bgColor: 'rgba(255,255,255,1)' }); });
+    apps.forEach(a => { if (!link.some(x => x && x.name_en === a)) link.push({ id: 'sm_' + a, sort: 100 + (i++), name: a, name_en: a, size: ['todo', 'quickMemo', 'lifeProgress'].includes(a) ? '2x4' : '1x1', src: '/static/app/' + a + '/ico.png', url: '', type: 'component', component: 'plugins', app: 1, pageGroup: grp, bgColor: 'rgba(255,255,255,1)' }); });
     tabs.forEach(([name, url, src]) => { if (!link.some(x => x && x.url === url)) link.push({ id: 'smt_' + url, sort: 300 + (i++), name, name_en: url, size: '1x1', src, url, type: 'icon', app: 0, pageGroup: grp, bgColor: 'rgba(255,255,255,1)', pid: '' }); });
     localStorage.setItem('link', JSON.stringify(link));
     localStorage.setItem('toDoList', JSON.stringify([{ id: 's1', todo: '回归-待办甲', status: '1', folder: 'f9' }, { id: 's2', todo: '回归-待办乙', status: 0, folder: 'f9' }, { id: 's3' }]));
     localStorage.setItem('toDoFolders', JSON.stringify([{ id: 'f9', name: '回归清单' }]));
     localStorage.removeItem('toDoStatus');
+    localStorage.removeItem('LocalQuickMemoText');
+    localStorage.setItem('LocalCountdowns', JSON.stringify([{ id: 1, title: '回归元旦', date: '2027-01-01' }, { id: 2, title: '回归发布日', date: '2027-06-01' }]));
     return link.length;
   })()`);
   await c.navigate(EXT); await sleep(5500);
@@ -326,13 +329,48 @@ await run('备份往返', async () => {
   return `${exp.cats} 类 + ${exp.local} 个本地状态键全部还原`;
 });
 
-/* 10. 全程无本地资源失败 / 无未捕获异常（外链不计入） */
+/* 10. 便签与倒数渲染：这两个 vnode 曾因缺 dynamicProps 让 Vue patch 崩溃 */
+await run('便签与倒数渲染', async () => {
+  const r = await c.eval(`(async () => {
+    const ta = [...document.querySelectorAll('textarea')].find(t => /随手记录/.test(t.getAttribute('placeholder') || ''));
+    if (!ta) throw new Error('便签 textarea 未渲染（桌面便签卡需 2x4）');
+    const st = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    ta.focus();
+    const initial = ta.value || '';
+    const cur = [];
+    for (const ch of '轻舟已过万重山') {
+      st.call(ta, ta.value + ch); ta.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(res => setTimeout(res, 80)); cur.push(ta.selectionStart);
+    }
+    await new Promise(res => setTimeout(res, 800));
+    const stored = localStorage.getItem('LocalQuickMemoText');
+    const db = [...document.querySelectorAll('button')].find(e => (e.innerText || '').trim() === '倒数');
+    if (!db) throw new Error('时光进度「倒数」页签未渲染（该卡需 2x4）');
+    const titles = new Set();
+    for (let i = 0; i < 6; i++) {
+      db.click(); await new Promise(res => setTimeout(res, 200));
+      [...document.querySelectorAll('span[title]')].forEach(x => x.getAttribute('title') && titles.add(x.getAttribute('title')));
+      const pb = [...document.querySelectorAll('button')].find(e => (e.innerText || '').trim() === '进度');
+      pb && pb.click(); await new Promise(res => setTimeout(res, 200));
+    }
+    return { stored, initial, cursor: cur, titles: [...titles] };
+  })()`);
+  eq(r.stored, (r.initial || '') + '轻舟已过万重山', '便签未在防抖后落盘');
+  ok(r.cursor.every((v, i) => v === (r.initial || '').length + i + 1), '连续输入时光标被打断：' + r.cursor.join(','));
+  ok(r.titles.length >= 2, '倒数网格 span[title] 未渲染：' + JSON.stringify(r.titles));
+  const dyn = [...new Set(c.problems())].filter(x => /Cannot read properties of null/.test(x));
+  eq(dyn.length, 0, '便签/倒数 patch 路径仍存在 dynamicProps 为 null 的渲染崩溃');
+  return '便签落盘、光标连续、倒数 ' + r.titles.length + ' 条标题渲染，零渲染崩溃';
+});
+
+/* 11. 全程无本地资源失败 / 无未捕获异常（外链不计入） */
 await run('无本地错误', async () => {
-  const bad = c.problems().filter(x => !/^ERR (net::ERR_BLOCKED|net::ERR_NAME|net::ERR_CONNECTION|net::ERR_CERT|net::ERR_CONTENT|net::ERR_QUIC|net::ERR_TOO|net::ERR_SOCKET|Failed to load resource)/.test(x) || /chrome-extension/.test(x));
-  const local = [...new Set(bad)].filter(x => /chrome-extension|EX /.test(x) && !/\/static\/|favicon$/.test(x));
-  const fatal = local.filter(x => /EX |HTTP[45]\d/.test(x) && !/Cannot read properties of null \(reading 'length'\)/.test(x));
-  eq(fatal.length, 0, '存在未捕获异常/本地 4xx：' + fatal.slice(0, 3).join(' | ').slice(0, 240));
-  return local.length ? `已忽略 ${local.length} 条已知既有告警` : '零异常';
+  // 只关心扩展自身（chrome-extension://）的失败与未捕获异常；外网站点库链接的网络错误属正常
+  const all = [...new Set(c.problems())];
+  const local = all.filter(x => /chrome-extension:\/\//.test(x));
+  const fatal = local.filter(x => /EX |HTTP[45]\d|FAIL /.test(x));
+  eq(fatal.length, 0, '扩展内存在未捕获异常或本地资源失败：' + fatal.slice(0, 3).join(' | ').slice(0, 300));
+  return `零未捕获异常、零扩展内资源失败（覆盖便签/倒数/壁纸/待办的重渲染路径）`;
 });
 
 c.close();
