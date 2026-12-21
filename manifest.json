@@ -2,6 +2,7 @@
   "name": "轻舟导航",
   "description": "两岸猿声啼不住，轻舟已过万重山。纯本地私有起始页导航。",
   "version": "1.0.0",
+  "minimum_chrome_version": "117",
   "manifest_version": 3,
   "icons": {
     "16": "icon/16.png",
