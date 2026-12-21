@@ -4,6 +4,7 @@
  *
  *   node scripts/smoke.mjs                     # 自动启动 headless Chromium 跑全量断言
  *   node scripts/smoke.mjs --keep              # 保留临时 profile 与日志便于排查
+ *   node scripts/smoke.mjs --ext /tmp/unzipped # 改测打包产物解包后的目录
  *   node scripts/smoke.mjs --only icons,todo   # 只跑指定用例
  *   QZ_BROWSER=/usr/bin/chromium node scripts/smoke.mjs
  *
@@ -21,11 +22,12 @@ import { fileURLToPath } from 'node:url';
 
 // 注意：不能用 new URL(import.meta.url).pathname —— 含非 ASCII 的目录会被 URL 编码，
 // 导致 --load-extension 指向不存在的路径、扩展静默不加载。必须用 fileURLToPath。
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
 const KEEP = argv.includes('--keep');
 const ONLY = (arg('only', '') || '').split(',').filter(Boolean);
+// 默认自检工作区；--ext <目录> 可自检“打包产物解包后的目录”，确保发出去的东西本身能跑
+const ROOT = path.resolve(arg('ext', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 let PORT = Number(arg('port', 0));   // 0 = 让 Chrome 自选空闲端口，避免与残留实例串台
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 

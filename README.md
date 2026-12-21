@@ -150,6 +150,7 @@ mv "$STAGE.crx" "$ROOT/release/轻舟导航-v1.0.0.crx"
 bash scripts/regress.sh            # 静态检查 + 运行时冒烟，全绿才建议提交
 bash scripts/regress.sh --static   # 只跑静态（无需浏览器）
 bash scripts/regress.sh --runtime  # 只跑运行时冒烟
+node scripts/smoke.mjs --ext /tmp/unzipped  # 直接自检“解包后的发布件”，而非工作区
 QZ_BROWSER=/usr/bin/chromium bash scripts/regress.sh      # 指定浏览器
 node scripts/smoke.mjs --only 图标,待办 --keep            # 只跑部分用例并保留临时 profile
 ```
@@ -171,6 +172,16 @@ node scripts/smoke.mjs --only 图标,待办 --keep            # 只跑部分用�
 | 备份往返 | 导出 → 抹掉关键键 → 导入 → 便签 / 搜索历史 / `localState` 全部还原，且恢复前快照已写入 |
 | 便签与倒数渲染 | 连续输入便签：光标逐位递增不被回填、300 ms 防抖后落盘；时光进度「倒数」页签反复切换 6 轮，`span[title]` 正常渲染——**专门守卫曾因缺 `dynamicProps` 导致的 Vue patch 崩溃** |
 | 无本地错误 | 全程无未捕获异常、无本地资源 4xx/失败 |
+
+打包后建议再加一步**对产物本身**验证（把 ZIP 解到临时目录后指向它）：
+
+```bash
+unzip -q -d /tmp/qz-check release/轻舟导航-v1.0.0.zip
+node scripts/smoke.mjs --ext /tmp/qz-check
+```
+
+解包目录的路径不同，Chromium 派生的开发态扩展 ID 也会不同——`smoke.mjs` 是从 DevTools
+目标列表动态取 ID 的，因此这一步能顺带验证包内没有依赖硬编码路径。
 
 退出码：全通过 `0`，任一失败 `1`，环境或启动问题 `2`，可直接接入 CI。
 
