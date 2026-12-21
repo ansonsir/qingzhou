@@ -11,6 +11,7 @@
  * 覆盖：首屏挂载 / 图标零缺失 / 待办字段规范化 / 记事本无 [object Object] /
  *       全量备份导出→抹键→导入往返 / Alt+W 免刷新换壁纸 / 壁纸上传 draft 持久化 /
  *       游戏中心离线提示 / 便签+倒数重渲染（守 dynamicProps 缺失导致的 Vue 崩溃）/
+ *       Ctool 卡片三档形态（无按钮磁贴、渐变+鎏金、无裁切） /
  *       本地资源零失败 / 未捕获异常为零
  * 退出码：0 全通过；1 有失败；2 环境或启动问题
  */
@@ -147,6 +148,7 @@ await run('桌面种子写入', async () => {
     const tabs = [['批量编辑','tab://editAll','/static/editAll.png'],['添加标签','tab://addicon','/static/addIco.png'],['壁纸','tab://background','/static/backgroundIco.png'],['书签管理','tab://bookmark','/static/bookmark.svg'],['打赏','tab://tip','/static/tip.svg'],['设置','tab://setting','/static/setting.png']];
     let i = 0;
     apps.forEach(a => { if (!link.some(x => x && x.name_en === a)) link.push({ id: 'sm_' + a, sort: 100 + (i++), name: a, name_en: a, size: ['todo', 'quickMemo', 'lifeProgress'].includes(a) ? '2x4' : '1x1', src: '/static/app/' + a + '/ico.png', url: '', type: 'component', component: 'plugins', app: 1, pageGroup: grp, bgColor: 'rgba(255,255,255,1)' }); });
+    ['2x2', '2x4'].forEach((sz, k) => { if (!link.some(x => x && x.id === 'sm_ctool_' + sz)) link.push({ id: 'sm_ctool_' + sz, sort: 200 + k, name: '开发常用工具', name_en: 'ctool', size: sz, src: '/dist/assets/ctool_icon.ico', url: '', type: 'component', component: 'plugins', app: 1, pageGroup: grp, bgColor: 'rgba(255,255,255,1)' }); });
     tabs.forEach(([name, url, src]) => { if (!link.some(x => x && x.url === url)) link.push({ id: 'smt_' + url, sort: 300 + (i++), name, name_en: url, size: '1x1', src, url, type: 'icon', app: 0, pageGroup: grp, bgColor: 'rgba(255,255,255,1)', pid: '' }); });
     localStorage.setItem('link', JSON.stringify(link));
     localStorage.setItem('toDoList', JSON.stringify([{ id: 's1', todo: '回归-待办甲', status: '1', folder: 'f9' }, { id: 's2', todo: '回归-待办乙', status: 0, folder: 'f9' }, { id: 's3' }]));
@@ -363,6 +365,40 @@ await run('便签与倒数渲染', async () => {
   const dyn = [...new Set(c.problems())].filter(x => /Cannot read properties of null/.test(x));
   eq(dyn.length, 0, '便签/倒数 patch 路径仍存在 dynamicProps 为 null 的渲染崩溃');
   return '便签落盘、光标连续、倒数 ' + r.titles.length + ' 条标题渲染，零渲染崩溃';
+});
+
+/* 12. Ctool 卡片：三档尺寸应为描述卡形态且不被裁切 */
+await run('Ctool 卡片形态', async () => {
+  const r = await c.eval(`(() => {
+    const out = { cards: [], legacy: 0 };
+    for (const card of document.querySelectorAll('.qzCtool')) {
+      const cr = card.getBoundingClientRect();
+      const cs = getComputedStyle(card);
+      const padT = parseFloat(cs.paddingTop), padB = parseFloat(cs.paddingBottom);
+      let used = 0;
+      for (const el of card.querySelectorAll(':scope > *:not(.qzCtool-mark)')) {
+        const b = el.getBoundingClientRect();
+        if (b.height > 0) used = Math.max(used, b.bottom - cr.top - padT);
+      }
+      const clipped = [...card.querySelectorAll('.qzCtool-title,.qzCtool-sub,.qzCtool-stat,.qzCtool-go,.qzCtool-term div')]
+        .filter(e => e.scrollWidth > e.clientWidth + 1).length;
+      out.cards.push({ size: Math.round(cr.width) + 'x' + Math.round(cr.height),
+        serif: /Songti|Noto Serif|SimSun|serif/.test(cs.fontFamily) || !!card.querySelector('.qzCtool-title'),
+        ink: cs.backgroundImage.includes('gradient'), gold: card.querySelectorAll('.qzCtool-chip--gold,.qzCtool-glyph,.qzCtool-stat b').length,
+        slack: Math.round(cr.height - padT - padB - used), clipped });
+      if (card.querySelector('.grid-cols-4')) out.legacy++;
+    }
+    return out;
+  })()`);
+  ok(r.cards.length >= 3, `只找到 ${r.cards.length} 张 Ctool 卡（应有 1x1/2x2/2x4 三张）`);
+  eq(r.legacy, 0, '仍残留旧的功能按钮磁贴网格');
+  for (const k of r.cards) {
+    ok(k.ink, `${k.size} 卡片缺少渐变底`);
+    ok(k.gold > 0, `${k.size} 卡片缺少鎏金元素`);
+    ok(k.slack >= 0, `${k.size} 卡片纵向溢出 ${-k.slack}px`);
+    eq(k.clipped, 0, `${k.size} 卡片有文字被横向截断`);
+  }
+  return r.cards.map(k => `${k.size}(余 ${k.slack}px)`).join(' ');
 });
 
 /* 11. 全程无本地资源失败 / 无未捕获异常（外链不计入） */
