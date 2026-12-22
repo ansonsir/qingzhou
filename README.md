@@ -181,8 +181,14 @@ mv "$STAGE.crx" "$ROOT/release/轻舟导航-v1.0.0.crx"
   不落盘、不出网；服务端/网盘只能看到密文。实测：同一份数据加密上传后，远端文件中**检索不到任何明文标记**，
   且口令输错时解密直接失败（GCM 认证标签校验），不会静默恢复出错误数据。
 - **凭据存储**：只写入本机 `chrome.storage.local`，不进入备份体、不会被同步到云端；WebDAV 强烈建议使用可单独吊销的应用密码。
-- **权限**：`manifest.json` 只新增 `optional_permissions: ["*://*/*"]`（安装期不提示、不授予），
-  运行时按**单个站点**申请。若你希望更严格的白名单（只允许坚果云等固定域名），删掉这一行即可，其余功能不受影响。
+- **权限**：`manifest.json` 只新增 `optional_host_permissions: ["http://*/*", "https://*/*"]`——
+  MV3 的主机权限必须走这个字段（放进 `optional_permissions` 不生效）；它在安装期不提示、不授予，
+  运行时按**单个站点**弹窗申请，且 `chrome.permissions.request` 必须在用户手势的最开始同步调用
+  （前面只要有一次 `await`，激活状态就被消耗，Chrome 会以 “This function must be called during a
+  user gesture” 静默拒绝——这正是首版点「授权并测试连接」报错的原因）。若你希望更严格的白名单，
+  把它改成只列 `https://dav.jianguoyun.com/*` 等固定域名即可；也可退而在 `host_permissions` 里直接声明，
+  代价是安装时就多一条站点授权提示。授权弹窗异常时可在
+  `chrome://extensions → 本扩展详情 → 网站访问权限 → 在特定网站上` 手动加入你的 WebDAV 域名。
 - **不做后台常驻**：定时上传仅在导航页打开时运行，不注册后台定时器、不新增 `alarm` 之类权限。
 
 ### 已实测 / 未实测

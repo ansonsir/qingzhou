@@ -162,15 +162,20 @@
     if (!r.ok && r.status !== 201 && r.status !== 204) throw new Error('WebDAV 写入失败 http=' + r.status);
     return r.status;
   }
-  async function wvRequestPermission(c) {
-    var origin = '';
-    try { origin = new URL(wvBase(c.webdav.url)).origin + '/*'; } catch (e) { throw new Error('WebDAV 地址不合法'); }
-    if (typeof chrome === 'undefined' || !chrome.permissions) return origin;
-    var have = await new Promise(function (res) { chrome.permissions.contains({ origins: [origin] }, res); });
-    if (have) return origin;
-    var got = await new Promise(function (res) { chrome.permissions.request({ origins: [origin] }, res); });
-    if (!got) throw new Error('未授予对 ' + origin + ' 的访问权限');
-    return origin;
+  /* 关键：chrome.permissions.request 必须在“用户手势的最开始”同步发起。
+   * 任何先行的 await（哪怕是 contains 查询）都会消耗掉 transient user activation，
+   * 导致 Chrome 直接以 “This function must be called during a user gesture” 静默拒绝。 */
+  function requestOrigin(url) {
+    var origin;
+    try { origin = new URL(wvBase(url)).origin + '/*'; } catch (e) { return Promise.reject(new Error('WebDAV 地址不合法')); }
+    if (typeof chrome === 'undefined' || !chrome.permissions || !chrome.permissions.request) {
+      return Promise.resolve({ granted: true, origin: origin, reason: '' });
+    }
+    return new Promise(function (res) {
+      chrome.permissions.request({ origins: [origin] }, function (granted) {
+        res({ granted: !!granted, origin: origin, reason: (chrome.runtime.lastError && chrome.runtime.lastError.message) || '' });
+      });
+    });
   }
 
   /* ---------- 通道：GitHub Gist（实测原生 CORS，无需额外权限） ---------- */
@@ -277,9 +282,16 @@
     if (c.channel === 'fs') out.target = out.fsReady ? '（已授权本地文件夹）' : '（未授权）';
     return out;
   }
-  async function test() {
+  async function test(prefetched) {
     var c = cfg();
-    if (c.channel === 'webdav') { await wvRequestPermission(c); return await wvStat(c) ? 'ok' : 'ok-empty'; }
+    if (c.channel === 'webdav') {
+      if (!prefetched || !prefetched.granted) {
+        var hint = '请在 chrome://extensions → 本扩展「详情」→「网站访问权限」选「在特定网站上」，'
+          + '添加 ' + ((prefetched && prefetched.origin) || '你的 WebDAV 域名') + ' 后重试。';
+        throw new Error(((prefetched && prefetched.reason) ? prefetched.reason + '；' : '') + '域名授权未通过。' + hint);
+      }
+      return await wvStat(c) ? 'ok' : 'ok-empty';
+    }
     if (c.channel === 'gist') { if (!c.gist.token) throw new Error('请填写 GitHub 细粒度令牌'); var r = await fetch('https://api.github.com/user', { headers: { Authorization: 'Bearer ' + c.gist.token } }); if (!r.ok) throw new Error('令牌无效 http=' + r.status); return 'ok:' + ((await r.json()).login || ''); }
     if (c.channel === 'fs') { await fsDir(); return 'ok'; }
     throw new Error('未选择同步通道');
@@ -296,7 +308,7 @@
     FORMAT: FORMAT, FILE_NAME: FILE_NAME, TOP_KEYS: TOP_KEYS, LS_STATE: LS_STATE, LS_RAW: LS_RAW,
     collect: collect, apply: apply, push: push, pull: pull, status: status, test: test,
     cfg: cfg, save: saveCfg, unlock: unlock, sealed: function () { return !!memKey; },
-    fsPick: fsPick, fsReset: async function () { var db = await idb(); return new Promise(function (res) { var tx = db.transaction(OSFS, 'readwrite'); tx.objectStore(OSFS).delete('dir'); tx.oncomplete = function () { res(true); }; tx.onerror = function () { res(false); }; }); },
+    requestOrigin: requestOrigin, fsPick: fsPick, fsReset: async function () { var db = await idb(); return new Promise(function (res) { var tx = db.transaction(OSFS, 'readwrite'); tx.objectStore(OSFS).delete('dir'); tx.oncomplete = function () { res(true); }; tx.onerror = function () { res(false); }; }); },
     schedule: schedule
   };
   try { schedule(); } catch (e) { }

@@ -28,6 +28,10 @@
     "http://wallpaper.apc.360.cn/*",
     "https://*.qhimg.com/*"
   ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
+  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; worker-src 'self'; object-src 'self';"
   },
@@ -39,8 +43,5 @@
       "48": "icon/48.png"
     },
     "default_title": "轻舟导航"
-  },
-  "optional_permissions": [
-    "*://*/*"
-  ]
+  }
 }

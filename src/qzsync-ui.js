@@ -77,7 +77,19 @@
 
   bind('qzFsPick', 'click', async function () { await window.QZSync.fsPick(); log('已授权本地同步文件夹', 'ok'); syncUI(); });
   bind('qzFsReset', 'click', async function () { await window.QZSync.fsReset(); log('已解除文件夹授权'); syncUI(); });
-  bind('qzWtest', 'click', async function () { log('正在申请域名授权并连接 WebDAV…'); await window.QZSync.test(); log('WebDAV 连接成功', 'ok'); });
+  bind('qzWtest', 'click', function (ev) {
+    // 必须同步把权限弹窗发出去（先于任何 await / 先于任何日志写入的异步链）
+    var url = (($('qzWurl') || {}).value || '').trim();
+    if (!url) { log('请先填写 WebDAV 地址', 'bad'); return; }
+    // 同步落盘当前输入（change 事件可能还没触发），且同步写不影响用户手势
+    var cc = window.QZSync.cfg();
+    window.QZSync.save({ webdav: { url: url, user: (($('qzWuser') || {}).value || '').trim(), pass: ($('qzWpass') || {}).value || '', host: cc.webdav.host || '' } });
+    return window.QZSync.requestOrigin(url).then(function (grant) {
+      if (!grant.granted) log('✗ 域名授权被拒绝：' + (grant.reason || '未确认'), 'bad');
+      else log('域名授权已通过（' + grant.origin + '），正在连接…', 'ok');
+      return window.QZSync.test(grant);
+    }).then(function () { log('WebDAV 连接成功', 'ok'); syncUI(); });
+  });
   bind('qzGtest', 'click', async function () { var r = await window.QZSync.test(); log('GitHub 令牌有效：' + r, 'ok'); });
   bind('qzUnlock', 'click', async function () {
     var p = $('qzPass').value;

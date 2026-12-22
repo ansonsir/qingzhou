@@ -108,7 +108,31 @@ PY
 # 6) 同步引擎与导出逻辑的键清单一致性（防漂移）
 python3 scripts/check-sync-keys.py || fail=1
 
-# 7) 仓库卫生：源码目录内不得有私钥
+# 7) 权限手势守卫：chrome.permissions.request 之前不得出现 await（否则用户手势被消耗，静默拒绝）
+python3 - <<'PYEOF' || fail=1
+import re, sys
+src = open('src/qzsync.js', encoding='utf-8').read()
+i = src.find('function requestOrigin')
+j = src.find('\n  }', i)
+body = src[i:j]
+req = body.find('chrome.permissions.request')
+assert req > 0, '未找到 chrome.permissions.request'
+head = body[:req]
+bad = re.search(r'\bawait\b', head)
+print(('  \033[31m✗\033[0m 权限申请前有 await，会因失去用户手势被静默拒绝' if bad
+       else '  \033[32m✓\033[0m 权限申请在手势内同步发起（request 前无 await）'))
+sys.exit(1 if bad else 0)
+PYEOF
+python3 - <<'PYEOF' || fail=1
+import json, sys
+m = json.load(open('manifest.json', encoding='utf-8'))
+ok = 'optional_host_permissions' in m and 'optional_permissions' not in m
+print(('  \033[32m✓\033[0m MV3 主机权限走 optional_host_permissions'
+       if ok else '  \033[31m✗\033[0m MV3 应使用 optional_host_permissions 声明可选主机权限'))
+sys.exit(0 if ok else 1)
+PYEOF
+
+# 8) 仓库卫生：源码目录内不得有私钥
 if ls dist src icon manifest.json 2>/dev/null | grep -qi '\.pem$' || find dist src icon -name '*.pem' 2>/dev/null | grep -q .; then
   bad 'dist/src/icon 内发现 .pem 私钥'
 else
