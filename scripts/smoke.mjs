@@ -12,6 +12,7 @@
  *       全量备份导出→抹键→导入往返 / Alt+W 免刷新换壁纸 / 壁纸上传 draft 持久化 /
  *       游戏中心离线提示 / 便签+倒数重渲染（守 dynamicProps 缺失导致的 Vue 崩溃）/
  *       Ctool 卡片三档形态（无按钮磁贴、渐变+鎏金、无裁切） /
+ *       云同步引擎默认关闭 + 同步设置页无 CSP 违规 /
  *       本地资源零失败 / 未捕获异常为零
  * 退出码：0 全通过；1 有失败；2 环境或启动问题
  */
@@ -399,6 +400,56 @@ await run('Ctool 卡片形态', async () => {
     eq(k.clipped, 0, `${k.size} 卡片有文字被横向截断`);
   }
   return r.cards.map(k => `${k.size}(余 ${k.slack}px)`).join(' ');
+});
+
+/* 12. 云同步引擎：默认必须完全关闭，且不产生任何请求 */
+await run('同步引擎默认关闭', async () => {
+  const r = await c.eval(`(() => {
+    if (typeof window.QZSync !== 'object') throw new Error('QZSync 未加载到导航页');
+    const c = window.QZSync.cfg();
+    const p = window.QZSync.collect();
+    return { on: c.on, channel: c.channel, auto: c.auto, enc: c.enc,
+             missing: window.QZSync.TOP_KEYS.filter(k => !(k in p)),
+             fmt: p.format === window.QZSync.FORMAT, file: window.QZSync.FILE_NAME,
+             ls: window.QZSync.LS_STATE.length + window.QZSync.LS_RAW.length };
+  })()`);
+  eq(r.on, false, '云同步默认应为关闭');
+  eq(r.channel, 'off', '默认通道应为 off');
+  eq(r.auto, false, '默认不应开启定时上传');
+  eq(r.missing, [], 'collect() 顶层键缺失（与导出逻辑不一致）');
+  ok(r.fmt, '备份 format 标记不一致');
+  ok(r.ls >= 28, '状态键覆盖数异常：' + r.ls);
+  return `on=${r.on} channel=${r.channel} 顶层键齐备 状态键 ${r.ls} 个`;
+});
+
+/* 13. 同步设置页：能加载、无 CSP 违规、控件齐全 */
+await run('同步设置页', async () => {
+  let page;
+  try { page = await attach(x => x.type === 'page' && x.url === 'about:blank'); }
+  catch (e) { page = await attach(x => x.type === 'page' && !x.url.startsWith(EXT)); }
+  await page.navigate(`chrome-extension://${extId}/dist/qzsync.html`);
+  await sleep(4200);
+  const r = await page.eval(`(() => {
+    const ids = ['qzOn','qzChannel','qzEnc','qzAuto','qzEvery','qzPush','qzPull','qzPreview','qzFsPick','qzWtest','qzGtest','qzUnlock'];
+    return {
+      title: document.title,
+      engine: typeof window.QZSync,
+      ready: ids.filter(i => document.getElementById(i)).length,
+      total: ids.length,
+      cards: document.querySelectorAll('.card').length,
+      localShown: (document.getElementById('qzLocal') || {}).textContent,
+      paneHidden: ['fs','webdav','gist'].every(k => (document.getElementById('p-' + k) || {}).style === undefined || document.getElementById('p-' + k).style.display === 'none')
+    };
+  })()`);
+  eq(r.engine, 'object', '页面未加载同步引擎');
+  eq(r.ready, r.total, `控件缺失：仅 ${r.ready}/${r.total}`);
+  ok(/\d+/.test(String(r.localShown)), '状态未渲染，说明内联脚本被 CSP 拦截（应使用外部 js）');
+  ok(r.cards >= 5, '页面区块数异常：' + r.cards);
+  const bad = [...new Set(page.events.filter(e => e.method === 'Log.entryAdded')
+    .map(e => e.params.entry))].filter(x => x.level === 'error' && /inline script|Content Security Policy/.test(x.text || ''));
+  eq(bad.length, 0, '存在 CSP 违规（内联脚本未外置）：' + (bad[0] || {}).text?.slice(0, 90));
+  page.close();
+  return `引擎已挂载、${r.ready}/${r.total} 控件可用、无 CSP 违规`;
 });
 
 /* 11. 全程无本地资源失败 / 无未捕获异常（外链不计入） */

@@ -1,0 +1,72 @@
+/* 轻舟导航 · 云端同步设置页样式（外部文件，遵循扩展 CSP）*/
+:root {
+  --ink: #0d1626; --gold: #e8c98a; --line: rgba(232, 201, 138, .22);
+  --txt: #e9eef7; --dim: #9fb2cd; --ok: #84d8a6; --bad: #e88a8a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100vh; color: var(--txt);
+  font: 14px/1.75 "PingFang SC", "Microsoft YaHei", -apple-system, system-ui, sans-serif;
+  background:
+    radial-gradient(120% 90% at 100% 0, #1b2f52 0, rgba(27, 47, 82, 0) 55%),
+    linear-gradient(160deg, #0a1120 0%, #101c31 55%, #152741 100%);
+  background-attachment: fixed;
+}
+.wrap { max-width: 840px; margin: 0 auto; padding: 38px 22px 72px; }
+h1 { font: 600 27px/1.35 "Noto Serif SC", "Songti SC", STSong, SimSun, serif; letter-spacing: .07em; margin: 0 0 4px; }
+.sub { color: var(--dim); font-size: 13px; margin-bottom: 26px; }
+.hi { color: var(--gold); }
+.card {
+  background: rgba(9, 16, 29, .62); border: 1px solid var(--line); border-radius: 14px;
+  padding: 18px 20px 20px; margin-bottom: 16px;
+  box-shadow: 0 8px 26px rgba(3, 8, 18, .35), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.card h2 {
+  font: 600 15px/1.6 "Noto Serif SC", "Songti SC", STSong, serif; margin: 0 0 12px;
+  letter-spacing: .05em; display: flex; align-items: center; gap: 9px;
+}
+.tag {
+  font: 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--gold);
+  border: 1px solid var(--line); border-radius: 99px; padding: 4px 9px; letter-spacing: .06em;
+}
+label { display: block; font-size: 12px; color: var(--dim); margin: 13px 0 5px; }
+input, select {
+  width: 100%; padding: 9px 11px; border-radius: 9px; color: var(--txt);
+  background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .12);
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; outline: none;
+}
+input:focus, select:focus { border-color: rgba(232, 201, 138, .5); background: rgba(255, 255, 255, .09); }
+option { background: #101c31; color: var(--txt); }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+.row > div { flex: 1 1 220px; min-width: 0; }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+button {
+  padding: 9px 16px; border-radius: 99px;
+  border: 1px solid rgba(232, 201, 138, .34); background: rgba(232, 201, 138, .08);
+  color: var(--gold); font-size: 13px; transition: .22s ease;
+}
+button:hover { background: rgba(232, 201, 138, .18); transform: translateY(-1px); }
+button.ghost { border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .05); color: var(--dim); }
+.stat { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 14px; }
+.stat div { min-width: 104px; }
+.stat b { display: block; font: 700 19px/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--gold); }
+.stat span { font-size: 11px; color: var(--dim); letter-spacing: .06em; }
+#qzLog {
+  font: 12px/1.9 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  max-height: 220px; overflow: auto; padding: 10px 12px; border-radius: 9px;
+  background: rgba(0, 0, 0, .34); border: 1px solid rgba(255, 255, 255, .08);
+  white-space: pre-wrap; word-break: break-all; color: var(--dim);
+}
+#qzLog:empty::before { content: "等待操作…"; opacity: .6; }
+.ok { color: var(--ok); }
+.bad { color: var(--bad); }
+.note { font-size: 12.5px; color: var(--dim); line-height: 1.9; margin-top: 10px; }
+.note b { color: var(--txt); }
+.sw { display: flex; align-items: center; gap: 9px; margin-top: 6px; }
+.sw input { width: auto; }
+.sw label { margin: 0; color: var(--txt); font-size: 13px; }
+.pane { display: none; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--gold); background: rgba(232, 201, 138, .08); padding: 1px 5px; border-radius: 4px;
+}

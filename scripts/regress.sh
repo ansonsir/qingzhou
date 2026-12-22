@@ -22,7 +22,7 @@ if [ "$MODE" != "--static" ]; then MODE=all; fi
 hr; echo "静态检查"; hr
 
 # 1) JS 语法
-for f in src/init.js src/background.js dist/assets/index.92d6e19e.*.js dist/assets/app.93158b06.*.js dist/assets/home.fc4a5ef8.*.js dist/assets/onlineMall.*.js; do
+for f in src/qzsync.js src/init.js src/background.js dist/assets/index.92d6e19e.*.js dist/assets/app.93158b06.*.js dist/assets/home.fc4a5ef8.*.js dist/assets/onlineMall.*.js; do
   for g in $f; do
     cp "$g" /tmp/qz-check.$([ "${g##*.}" = js ] && echo mjs)
     if node --check /tmp/qz-check.mjs >/dev/null 2>&1; then pass "语法 $g"; else bad "语法 $g"; fi
@@ -105,7 +105,10 @@ print(f"  {'\033[32m✓\033[0m' if not bad else '\033[31m✗\033[0m'} SVG 合法
 sys.exit(1 if bad else 0)
 PY
 
-# 6) 仓库卫生：源码目录内不得有私钥
+# 6) 同步引擎与导出逻辑的键清单一致性（防漂移）
+python3 scripts/check-sync-keys.py || fail=1
+
+# 7) 仓库卫生：源码目录内不得有私钥
 if ls dist src icon manifest.json 2>/dev/null | grep -qi '\.pem$' || find dist src icon -name '*.pem' 2>/dev/null | grep -q .; then
   bad 'dist/src/icon 内发现 .pem 私钥'
 else

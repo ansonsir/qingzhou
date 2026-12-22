@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>轻舟导航 · 云端同步（可选）</title>
+<link href="/icon/48.png" rel="icon" type="image/png" />
+<link rel="stylesheet" href="/src/qzsync.css" />
+</head>
+<body>
+<div class="wrap">
+  <h1>云端同步</h1>
+  <div class="sub">可选功能，<b class="hi">默认完全关闭</b>。未开启前扩展不产生任何网络请求；备份格式与「设置 → 重置与备份 → 导出全量数据备份」完全一致，两边文件可互相替换。</div>
+
+  <div class="card">
+    <h2>① 同步方式 <span class="tag">三选一</span></h2>
+    <div class="sw"><input type="checkbox" id="qzOn" /><label for="qzOn">启用云同步（关闭时以下配置全部不生效，也不会联网）</label></div>
+    <label for="qzChannel">通道</label>
+    <select id="qzChannel">
+      <option value="off">不同步（仅本机）</option>
+      <option value="fs">本地同步文件夹 — 交给网盘客户端上传（推荐：零权限、零账号密码）</option>
+      <option value="webdav">WebDAV — 坚果云 / Nextcloud / 群晖 / Alist</option>
+      <option value="gist">GitHub Gist — 私有 Gist（原生支持跨域，无需额外权限）</option>
+    </select>
+
+    <div id="p-fs" class="pane">
+      <div class="note">
+        选择一个<b>已被网盘客户端同步的本地文件夹</b>即可：百度网盘客户端的「同步空间」、坚果云同步目录、
+        OneDrive / iCloud Drive / Dropbox 文件夹都算。扩展只把 <code>qingzhou-backup.json</code>
+        读写进这个文件夹，<b>永远接触不到你的网盘账号与密码</b>；上传、版本与多设备同步全部由网盘客户端负责。
+        这条路也是「同步到百度网盘」目前唯一稳妥的做法——百度网盘没有对第三方开放的网盘上传 API。
+      </div>
+      <div class="btns">
+        <button id="qzFsPick">选择同步文件夹</button>
+        <button id="qzFsReset" class="ghost">解除授权</button>
+      </div>
+      <div class="stat"><div><b id="qzFs">—</b><span>文件夹授权</span></div></div>
+    </div>
+
+    <div id="p-webdav" class="pane">
+      <label for="qzWurl">WebDAV 地址（填到目录即可，可不带末尾斜杠）</label>
+      <input id="qzWurl" placeholder="https://dav.jianguoyun.com/dav/轻舟导航" />
+      <div class="row">
+        <div><label for="qzWuser">用户名 / 账号</label><input id="qzWuser" autocomplete="off" /></div>
+        <div><label for="qzWpass">应用密码（不要用登录密码）</label><input id="qzWpass" type="password" autocomplete="new-password" /></div>
+      </div>
+      <div class="note">坚果云需在「账户信息 → 安全选项 → 添加应用」生成<b>应用密码</b>（可单独吊销，
+        不要用登录密码）。首次点「授权并测试连接」会弹一次<b>仅该域名</b>的访问授权——扩展不会在
+        所有网站获得权限。实测：拒绝该授权时请求会被 CORS 预检拦截（表现为 Failed to fetch）；
+        授权后 WebDAV 的 PROPFIND/PUT/GET 均不受同源策略限制。免费版限制为每月上传 1GB、
+        每 30 分钟不超过 600 次请求，因此请把自动同步间隔设为 ≥5 分钟。</div>
+      <div class="btns"><button id="qzWtest">授权并测试连接</button></div>
+    </div>
+
+    <div id="p-gist" class="pane">
+      <label for="qzGtoken">GitHub 细粒度令牌（只需勾选 <code>gist → Write</code>）</label>
+      <input id="qzGtoken" type="password" autocomplete="new-password" placeholder="github_pat_..." />
+      <label for="qzGid">已有 Gist ID（留空则首次上传时自动创建私有 Gist）</label>
+      <input id="qzGid" placeholder="例如 1a2b3c4d5e6f" />
+      <div class="note">Gist 自带版本历史，等于免费的简易多版本备份。令牌只存本机
+        <code>chrome.storage.local</code>，仅发往 <code>api.github.com</code>。</div>
+      <div class="btns"><button id="qzGtest">测试令牌</button></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>② 端到端加密 <span class="tag">建议开启</span></h2>
+    <div class="sw"><input type="checkbox" id="qzEnc" /><label for="qzEnc">上传前在本地加密（AES-256-GCM），网盘/服务端只能看到密文</label></div>
+    <label for="qzPass">口令（不保存；仅在内存中派生密钥，刷新页面后需重新输入）</label>
+    <input id="qzPass" type="password" autocomplete="new-password" />
+    <div class="btns"><button id="qzUnlock">输入口令解锁</button><button id="qzLock" class="ghost">立即锁定</button></div>
+    <div class="stat"><div><b id="qzKey">未解锁</b><span>加密状态</span></div></div>
+    <div class="note">口令一旦遗忘，云端备份将无法解开（没有找回通道）；因此请同时保留一份本地手动导出。</div>
+  </div>
+
+  <div class="card">
+    <h2>③ 节奏</h2>
+    <div class="sw"><input type="checkbox" id="qzAuto" /><label for="qzAuto">定时自动上传</label></div>
+    <label for="qzEvery">间隔（分钟，最小 5）</label>
+    <input id="qzEvery" type="number" min="5" value="30" />
+    <div class="note">自动上传只在导航页保持打开时进行（页面关掉即停止），不做后台常驻，也不引入后台定时器权限。</div>
+  </div>
+
+  <div class="card">
+    <h2>④ 立即执行</h2>
+    <div class="btns">
+      <button id="qzPush">上传到云端 ↑</button>
+      <button id="qzPreview" class="ghost">先看云端内容</button>
+      <button id="qzPull">从云端恢复 ↓</button>
+      <button id="qzOpen" class="ghost">回到导航页</button>
+    </div>
+    <div class="stat">
+      <div><b id="qzLocal">—</b><span>本机桌面条目</span></div>
+      <div><b id="qzBytes">—</b><span>备份体积</span></div>
+      <div><b id="qzTarget">—</b><span>同步目标</span></div>
+      <div><b id="qzTime">—</b><span>上次同步</span></div>
+      <div><b id="qzErr">无</b><span>最近错误</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>日志</h2>
+    <div id="qzLog"></div>
+  </div>
+</div>
+
+<script src="/src/qzsync.js"></script>
+<script src="/src/qzsync-ui.js"></script>
+</body>
+</html>
