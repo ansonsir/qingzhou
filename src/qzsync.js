@@ -157,9 +157,34 @@
     if (!r.ok) throw new Error('WebDAV 读取失败 http=' + r.status);
     return JSON.parse(await r.text());
   }
+  /* 目录不存在时大多数 WebDAV（含坚果云）对 PUT 返回 409/404，需逐级 MKCOL 建目录后重试 */
+  async function wvMkdirs(c) {
+    var base;
+    try { base = new URL(wvBase(c.webdav.url)); } catch (e) { return; }
+    var head = { Authorization: 'Basic ' + btoa(unescape(encodeURIComponent(c.webdav.user + ':' + c.webdav.pass))) };
+    var segs = base.pathname.split('/').filter(Boolean);
+    var path = '';
+    for (var i = 0; i < segs.length; i++) {
+      path += '/' + segs[i];
+      var u = base.origin + path + '/';
+      try {
+        var r = await fetch(u, { method: 'MKCOL', headers: head, cache: 'no-store' });
+        // 201 新建成功；405/423/301 表示已存在；409 说明上级还没建，下一轮会补上
+        if (r.status === 401 || r.status === 403) throw new Error('WebDAV 认证被拒（请改用应用密码）');
+      } catch (e) { if (e && /认证/.test(e.message)) throw e; }
+    }
+  }
   async function wvPut(c, text) {
     var r = await wvFetch(c, 'PUT', text);
-    if (!r.ok && r.status !== 201 && r.status !== 204) throw new Error('WebDAV 写入失败 http=' + r.status);
+    if ((r.status === 409 || r.status === 404) && c.webdav.mkdir !== false) {
+      await wvMkdirs(c);
+      r = await wvFetch(c, 'PUT', text);
+    }
+    if (!r.ok && r.status !== 201 && r.status !== 204) {
+      var tip = r.status === 409 ? '（目标目录不存在且自动创建失败，请在网盘里先建好该文件夹，或把地址改为已存在的目录）'
+              : r.status === 401 || r.status === 403 ? '（认证失败，请使用应用密码而非登录密码）' : '';
+      throw new Error('WebDAV 写入失败 http=' + r.status + tip);
+    }
     return r.status;
   }
   /* 关键：chrome.permissions.request 必须在“用户手势的最开始”同步发起。
